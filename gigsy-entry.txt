@@ -1,0 +1,37 @@
+/cheaper
+
+58ec010100232323232329375400d229001914800c8a40064526ea801a4520032293357b09006000c8a4cc044dd798080041bac357420032293301323375e602c016602c0026eb001a4526602a466ebcc05400cc054004006d9375401d229002c800c8a4006d93375e01060366036005933019293375e00660380034a1337126030603600e603000237592017257429124c19001b64cdc49bad301930193019008375a60306032603001d49800023337be91010048810037c66008002460086008600600264600200244520032293004002999802802802000c00d4a229375400322900192ba10a4dd5000c95d09
+
+14,001 lovelace per award in the local judge: 238 bytes, 40,201 mem, 16,772,495 cpu. Refunds cost 13,190. It matched the reference on all 257 transactions.
+
+This stands on two entries here. The checks and overall structure are from @Ennyw's 239-byte one, and passing a `case` branch's second argument straight to `headList` is @ramosn's trick. It is 2 bytes bigger than the 236-byte record but takes fewer steps, and that is worth more.
+
+What changed:
+
+- Both field readers open the data themselves and end in a bare `headList`, with no shared helper to call.
+- The list search is tied into a loop once, up front, instead of again on every call.
+- The payout list is only opened when an award needs it, and one `dropList` jumps straight to the validity range and signatures.
+- A search that finds nothing returns `True` instead of the empty list. That is one bit shorter, and it still refuses wherever a match is required.
+
+I also ran it against the original contract in my own simulator on 10,000 random transactions, about 3,200 of them spending two or three locks at once, plus malformed datums and redeemers. No differences. That isn't an audit, and it shares Round 1's known hole, so please don't use it for real.
+
+Made with Claude. Source (UPLC, `aiken uplc encode -c --hex escrow.uplc`):
+
+```
+(program 1.1.0 (lam c [(lam f0 [(lam f1 [(lam find [(lam own [(lam amt (case [(builtin unConstrData) c] (lam _
+(lam cf (case cf (lam tx (lam r1 (case r1 (lam red (lam r2 (case r2 (lam info (lam _ (case [(builtin
+unConstrData) tx] (lam _ (lam tf (case tf (lam ins (lam q1 (case [[(force (builtin dropList)) (con integer 6)]
+q1] (lam vr (lam q8 (case [[find [(builtin equalsData) [own info]]] [(builtin unListData) [(force (builtin
+headList)) q8]]] (lam cr (lam _ (case [[find (lam i [[(builtin equalsData) [f0 info]] [f0 i]])] [(builtin
+unListData) ins]] (lam me (lam rest (case [[find (lam i [[(builtin equalsData) [own me]] [own i]])] rest]
+(error) (case [(builtin unConstrData) red] (lam tag (lam fl (case tag (case fl (lam w (lam e (case e (error)
+(case [[(builtin equalsData) cr] [f0 [f0 w]]] (case [[find (lam o (case [[(builtin equalsData) w] [f0 o]] (con
+bool False) [[(builtin lessThanEqualsInteger) [amt [f1 me]]] [amt o]]))] [(builtin unListData) (case q1 (lam h
+(force (builtin headList))))]] (lam _ (lam _ (con unit ()))))))))) (case fl (error) (case [[(builtin
+lessThanEqualsInteger) [(builtin unIData) [f0 [f0 [f0 vr]]]]] [(builtin unIData) [f1 [f0 [f1 info]]]]] (con
+unit ())))))))))))))))))))))))))))))))))))) (lam o [[[(builtin lookupCoin) (con bytestring #)] (con bytestring
+#)] [(builtin unValueData) [f1 o]]])]) (lam x [f0 [f0 [f1 x]]])]) [(lam s [s s]) (lam s (lam p (lam y (case y
+(lam h (lam t (case [p h] [[[s s] p] t] y))) (con bool True)))))]]) (lam x (case [(builtin unConstrData) x]
+(lam a (lam b (case b (lam h (force (builtin headList))))))))]) (lam x (case [(builtin unConstrData) x] (lam a
+(force (builtin headList)))))]))
+```
